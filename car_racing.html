@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Car Racing Game</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #333;
+      font-family: Arial, sans-serif;
+    }
+    #gameContainer {
+      position: relative;
+      width: 400px;
+      height: 600px;
+      margin: 20px auto;
+      border: 4px solid #fff;
+      background: #555;
+      overflow: hidden;
+    }
+    .roadLine {
+      position: absolute;
+      width: 10px;
+      height: 100px;
+      background: white;
+      left: 195px;
+    }
+    #player {
+      position: absolute;
+      bottom: 20px;
+      left: 180px;
+      width: 40px;
+      height: 70px;
+      background: blue;
+      border-radius: 5px;
+    }
+    .enemy {
+      position: absolute;
+      width: 40px;
+      height: 70px;
+      background: red;
+      border-radius: 5px;
+    }
+    #scoreBoard {
+      text-align: center;
+      color: white;
+      font-size: 20px;
+      margin-top: 10px;
+    }
+    #gameOver {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      font-size: 30px;
+      padding: 20px;
+      display: none;
+      text-align: center;
+    }
+    #gameOver button {
+      margin-top: 15px;
+      padding: 10px 20px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="scoreBoard">Score: 0 | Lives: 3</div>
+  <div id="gameContainer">
+    <div id="player"></div>
+    <div id="gameOver">
+      <div>GAME OVER</div>
+      <button onclick="restartGame()">Restart</button>
+    </div>
+  </div>
+
+  <script>
+    const container = document.getElementById("gameContainer");
+    const player = document.getElementById("player");
+    const scoreBoard = document.getElementById("scoreBoard");
+    const gameOverScreen = document.getElementById("gameOver");
+
+    let score = 0;
+    let lives = 3;
+    let gameInterval;
+    let enemyInterval;
+    let lineInterval;
+    let speed = 5;
+    let keys = {};
+    let isGameOver = false;
+
+    document.addEventListener("keydown", e => keys[e.key] = true);
+    document.addEventListener("keyup", e => keys[e.key] = false);
+
+    function startGame() {
+      score = 0;
+      lives = 3;
+      speed = 5;
+      isGameOver = false;
+      scoreBoard.innerText = `Score: ${score} | Lives: ${lives}`;
+      gameOverScreen.style.display = "none";
+
+      document.querySelectorAll(".enemy, .roadLine").forEach(el => el.remove());
+
+      gameInterval = setInterval(updateGame, 20);
+      enemyInterval = setInterval(spawnEnemy, 1500);
+      lineInterval = setInterval(spawnRoadLine, 500);
+    }
+
+    function updateGame() {
+      if (isGameOver) return;
+
+      score++;
+      if (score % 500 === 0) speed++; // increase difficulty
+      scoreBoard.innerText = `Score: ${score} | Lives: ${lives}`;
+
+      // Move player
+      let left = player.offsetLeft;
+      if (keys["ArrowLeft"] && left > 0) left -= 5;
+      if (keys["ArrowRight"] && left < container.clientWidth - player.clientWidth) left += 5;
+      player.style.left = left + "px";
+
+      // Move enemies
+      document.querySelectorAll(".enemy").forEach(enemy => {
+        enemy.style.top = enemy.offsetTop + speed + "px";
+        if (enemy.offsetTop > container.clientHeight) {
+          enemy.remove();
+        }
+        if (isColliding(player, enemy)) {
+          enemy.remove();
+          lives--;
+          scoreBoard.innerText = `Score: ${score} | Lives: ${lives}`;
+          if (lives <= 0) {
+            endGame();
+          }
+        }
+      });
+
+      // Move road lines
+      document.querySelectorAll(".roadLine").forEach(line => {
+        line.style.top = line.offsetTop + speed + "px";
+        if (line.offsetTop > container.clientHeight) line.remove();
+      });
+    }
+
+    function spawnEnemy() {
+      if (isGameOver) return;
+      let enemy = document.createElement("div");
+      enemy.classList.add("enemy");
+      enemy.style.top = "-70px";
+      enemy.style.left = Math.floor(Math.random() * (container.clientWidth - 40)) + "px";
+      container.appendChild(enemy);
+    }
+
+    function spawnRoadLine() {
+      if (isGameOver) return;
+      let line = document.createElement("div");
+      line.classList.add("roadLine");
+      line.style.top = "-100px";
+      container.appendChild(line);
+    }
+
+    function isColliding(a, b) {
+      let aRect = a.getBoundingClientRect();
+      let bRect = b.getBoundingClientRect();
+      return !(
+        aRect.top > bRect.bottom ||
+        aRect.bottom < bRect.top ||
+        aRect.right < bRect.left ||
+        aRect.left > bRect.right
+      );
+    }
+
+    function endGame() {
+      clearInterval(gameInterval);
+      clearInterval(enemyInterval);
+      clearInterval(lineInterval);
+      isGameOver = true;
+      gameOverScreen.style.display = "block";
+    }
+
+    function restartGame() {
+      startGame();
+    }
+
+    // Start on load
+    startGame();
+  </script>
+</body>
+</html>

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tank Battle Game</title>
+  <style>
+    body {
+      margin: 0;
+      background: #222;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+    canvas {
+      background: #444;
+      display: block;
+      margin: 20px auto;
+      border: 2px solid #fff;
+    }
+    #hud {
+      font-size: 20px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Tank Battle Game</h1>
+  <canvas id="gameCanvas" width="800" height="600"></canvas>
+  <div id="hud">Score: 0 | Lives: 3</div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const hud = document.getElementById("hud");
+
+    const playerSize = 30;
+    const bulletSpeed = 6;
+    const enemySize = 30;
+
+    let keys = {};
+    let bullets = [];
+    let enemyBullets = [];
+    let enemies = [];
+    let score = 0;
+    let lives = 3;
+    let gameOver = false;
+
+    // Player Tank
+    const player = {
+      x: canvas.width / 2,
+      y: canvas.height - 60,
+      size: playerSize,
+      color: "green",
+      dir: "up", // up, down, left, right
+      speed: 3
+    };
+
+    // Controls
+    document.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (e.code === "Space") shootBullet(player);
+      if (gameOver && e.code === "Enter") resetGame();
+    });
+    document.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    // Shoot bullet
+    function shootBullet(tank, isEnemy = false) {
+      let bullet = {
+        x: tank.x + tank.size / 2 - 4,
+        y: tank.y + tank.size / 2 - 4,
+        dir: tank.dir,
+        size: 8,
+        speed: bulletSpeed,
+        color: isEnemy ? "yellow" : "white",
+        owner: isEnemy ? "enemy" : "player"
+      };
+      if (tank.dir === "up") bullet.y -= tank.size / 2;
+      if (tank.dir === "down") bullet.y += tank.size / 2;
+      if (tank.dir === "left") bullet.x -= tank.size / 2;
+      if (tank.dir === "right") bullet.x += tank.size / 2;
+
+      if (isEnemy) enemyBullets.push(bullet);
+      else bullets.push(bullet);
+    }
+
+    // Enemy Tank
+    function spawnEnemy() {
+      let x = Math.random() * (canvas.width - enemySize);
+      let y = Math.random() * (canvas.height / 2 - enemySize);
+      enemies.push({
+        x,
+        y,
+        size: enemySize,
+        color: "red",
+        dir: "down",
+        speed: 1.5,
+        shootTimer: Math.random() * 100 + 50
+      });
+    }
+
+    function update() {
+      if (gameOver) return;
+
+      // Move player
+      if (keys["ArrowUp"]) {
+        player.y -= player.speed;
+        player.dir = "up";
+      }
+      if (keys["ArrowDown"]) {
+        player.y += player.speed;
+        player.dir = "down";
+      }
+      if (keys["ArrowLeft"]) {
+        player.x -= player.speed;
+        player.dir = "left";
+      }
+      if (keys["ArrowRight"]) {
+        player.x += player.speed;
+        player.dir = "right";
+      }
+
+      // Keep player in bounds
+      player.x = Math.max(0, Math.min(canvas.width - player.size, player.x));
+      player.y = Math.max(0, Math.min(canvas.height - player.size, player.y));
+
+      // Move bullets
+      bullets.forEach((b, i) => {
+        if (b.dir === "up") b.y -= b.speed;
+        if (b.dir === "down") b.y += b.speed;
+        if (b.dir === "left") b.x -= b.speed;
+        if (b.dir === "right") b.x += b.speed;
+
+        if (b.x < 0 || b.y < 0 || b.x > canvas.width || b.y > canvas.height) {
+          bullets.splice(i, 1);
+        }
+      });
+
+      enemyBullets.forEach((b, i) => {
+        if (b.dir === "up") b.y -= b.speed;
+        if (b.dir === "down") b.y += b.speed;
+        if (b.dir === "left") b.x -= b.speed;
+        if (b.dir === "right") b.x += b.speed;
+
+        if (b.x < 0 || b.y < 0 || b.x > canvas.width || b.y > canvas.height) {
+          enemyBullets.splice(i, 1);
+        }
+      });
+
+      // Move enemies
+      enemies.forEach((e, i) => {
+        if (Math.random() < 0.02) {
+          const dirs = ["up", "down", "left", "right"];
+          e.dir = dirs[Math.floor(Math.random() * dirs.length)];
+        }
+
+        if (e.dir === "up") e.y -= e.speed;
+        if (e.dir === "down") e.y += e.speed;
+        if (e.dir === "left") e.x -= e.speed;
+        if (e.dir === "right") e.x += e.speed;
+
+        // Keep in bounds
+        e.x = Math.max(0, Math.min(canvas.width - e.size, e.x));
+        e.y = Math.max(0, Math.min(canvas.height - e.size, e.y));
+
+        // Shooting
+        e.shootTimer--;
+        if (e.shootTimer <= 0) {
+          shootBullet(e, true);
+          e.shootTimer = Math.random() * 100 + 50;
+        }
+      });
+
+      // Bullet collisions
+      bullets.forEach((b, bi) => {
+        enemies.forEach((e, ei) => {
+          if (b.x < e.x + e.size &&
+              b.x + b.size > e.x &&
+              b.y < e.y + e.size &&
+              b.y + b.size > e.y) {
+            bullets.splice(bi, 1);
+            enemies.splice(ei, 1);
+            score++;
+          }
+        });
+      });
+
+      enemyBullets.forEach((b, bi) => {
+        if (b.x < player.x + player.size &&
+            b.x + b.size > player.x &&
+            b.y < player.y + player.size &&
+            b.y + b.size > player.y) {
+          enemyBullets.splice(bi, 1);
+          lives--;
+          if (lives <= 0) {
+            endGame();
+          }
+        }
+      });
+
+      // Spawn enemies
+      if (Math.random() < 0.01 && enemies.length < 5) {
+        spawnEnemy();
+      }
+
+      draw();
+    }
+
+    function drawTank(tank) {
+      ctx.fillStyle = tank.color;
+      ctx.fillRect(tank.x, tank.y, tank.size, tank.size);
+
+      // Tank barrel
+      ctx.fillStyle = "#000";
+      let bx = tank.x + tank.size / 2 - 3;
+      let by = tank.y + tank.size / 2 - 3;
+      if (tank.dir === "up") ctx.fillRect(bx, tank.y - 10, 6, 10);
+      if (tank.dir === "down") ctx.fillRect(bx, tank.y + tank.size, 6, 10);
+      if (tank.dir === "left") ctx.fillRect(tank.x - 10, by, 10, 6);
+      if (tank.dir === "right") ctx.fillRect(tank.x + tank.size, by, 10, 6);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      drawTank(player);
+      enemies.forEach(e => drawTank(e));
+
+      bullets.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, b.y, b.size, b.size);
+      });
+
+      enemyBullets.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, b.y, b.size, b.size);
+      });
+
+      hud.textContent = `Score: ${score} | Lives: ${lives}`;
+    }
+
+    function endGame() {
+      gameOver = true;
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "white";
+      ctx.font = "40px Arial";
+      ctx.fillText("GAME OVER", canvas.width / 2 - 120, canvas.height / 2);
+      ctx.font = "20px Arial";
+      ctx.fillText("Press Enter to Restart", canvas.width / 2 - 110, canvas.height / 2 + 40);
+    }
+
+    function resetGame() {
+      score = 0;
+      lives = 3;
+      enemies = [];
+      bullets = [];
+      enemyBullets = [];
+      player.x = canvas.width / 2;
+      player.y = canvas.height - 60;
+      gameOver = false;
+    }
+
+    function gameLoop() {
+      update();
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+  </script>
+</body>
+</html>
